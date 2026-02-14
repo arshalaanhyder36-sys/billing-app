@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#ea580c">
+    <title>Electrical Billing App</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #fff5f0; }
+        .header { background: linear-gradient(135deg, #ea580c, #dc2626); color: white; padding: 1rem; position: sticky; top: 0; z-index: 100; }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+        .logo-section { display: flex; align-items: center; gap: 0.75rem; }
+        .logo { width: 50px; height: 50px; object-fit: contain; background: white; border-radius: 8px; padding: 4px; }
+        h1 { font-size: 1.5rem; margin: 0; }
+        .subtitle { font-size: 0.75rem; opacity: 0.9; }
+        .settings-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; }
+        .tabs { display: flex; gap: 0.25rem; }
+        .tab { flex: 1; background: transparent; border: none; color: rgba(255,255,255,0.8); padding: 0.75rem; border-radius: 8px 8px 0 0; cursor: pointer; }
+        .tab.active { background: #fff5f0; color: #ea580c; }
+        .content { padding: 1rem; max-width: 1200px; margin: 0 auto; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 1rem; }
+        .card-header { padding: 1rem; border-bottom: 2px solid #fef3c7; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .card-title { font-size: 1.25rem; font-weight: 700; }
+        .card-body { padding: 1rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+        .stat-card { background: linear-gradient(135deg, #ea580c, #dc2626); color: white; padding: 1rem; border-radius: 12px; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; }
+        .stat-label { font-size: 0.75rem; opacity: 0.9; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+        .btn-primary { background: #ea580c; color: white; }
+        .btn-secondary { background: white; color: #ea580c; border: 2px solid #ea580c; }
+        .btn-small { padding: 0.5rem 1rem; font-size: 0.75rem; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        thead { background: #ea580c; color: white; }
+        th, td { padding: 0.75rem 0.5rem; text-align: left; }
+        td { border-bottom: 1px solid #fef3c7; }
+        tbody tr:nth-child(even) { background: #fffbeb; }
+        .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: none; align-items: flex-start; justify-content: center; z-index: 1000; overflow-y: auto; padding: 1rem; }
+        .modal.show { display: flex; }
+        .modal-content { background: white; border-radius: 12px; max-width: 900px; width: 100%; margin: 2rem auto; }
+        .modal-header { background: linear-gradient(135deg, #ea580c, #dc2626); color: white; padding: 1rem; display: flex; justify-content: space-between; border-radius: 12px 12px 0 0; }
+        .modal-title { font-size: 1.5rem; font-weight: 700; }
+        .modal-close { background: transparent; border: none; color: white; font-size: 2rem; cursor: pointer; }
+        .modal-body { padding: 1rem; max-height: 70vh; overflow-y: auto; }
+        .form-group { margin-bottom: 1rem; }
+        .form-label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.875rem; }
+        .form-input { width: 100%; padding: 0.75rem; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 1rem; }
+        .form-input:focus { outline: none; border-color: #ea580c; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+        .badge-success { background: #dcfce7; color: #166534; }
+        .badge-warning { background: #fef3c7; color: #92400e; }
+        .badge-danger { background: #fee2e2; color: #991b1b; }
+        .empty { text-align: center; padding: 3rem 1rem; color: #9ca3af; }
+        .summary { background: #fef3c7; border: 2px solid #fbbf24; border-radius: 12px; padding: 1rem; margin-top: 1rem; }
+        .summary-row { display: flex; justify-content: space-between; padding: 0.5rem 0; }
+        .summary-total { border-top: 2px solid #f59e0b; padding-top: 0.75rem; margin-top: 0.5rem; font-size: 1.5rem; font-weight: 700; color: #ea580c; }
+        @media (max-width: 640px) { .grid-2 { grid-template-columns: 1fr; } }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-top">
+            <div class="logo-section">
+                <img id="headerLogo" class="logo hidden" alt="Logo">
+                <div>
+                    <h1 id="headerTitle">Electrical Billing</h1>
+                    <p class="subtitle">GST Invoice & Inventory</p>
+                </div>
+            </div>
+            <button class="settings-btn" onclick="openSettings()">⚙️ Settings</button>
+        </div>
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
+            <button class="tab" onclick="showTab('inventory')">Inventory</button>
+            <button class="tab" onclick="showTab('invoices')">Invoices</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content">
+            <div class="stats-grid" id="statsGrid"></div>
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header"><span class="card-title">⚡ Low Stock Alert</span></div>
+                    <div class="card-body" id="lowStockList"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><span class="card-title">📋 Recent Invoices</span></div>
+                    <div class="card-body" id="recentInvoices"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Tab -->
+        <div id="inventory" class="tab-content hidden">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">⚡ Electrical Items Inventory</span>
+                    <button class="btn btn-primary" onclick="openInventoryForm()">+ Add Product</button>
+                </div>
+                <div class="card-body" id="inventoryList"></div>
+            </div>
+        </div>
+
+        <!-- Invoices Tab -->
+        <div id="invoices" class="tab-content hidden">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📋 GST Invoices</span>
+                    <button class="btn btn-primary" onclick="openInvoiceForm()">+ Create Invoice</button>
+                </div>
+                <div class="card-body" id="invoicesList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals will be added dynamically -->
+    <div id="modalContainer"></div>
+
+    <script>
+        // Storage
+        const getLS = (key) => JSON.parse(localStorage.getItem(key) || 'null');
+        const setLS = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+        let inventory = getLS('inventory') || [];
+        let invoices = getLS('invoices') || [];
+        let supplier = getLS('supplier') || {
+            businessName: '', phone: '', email: '', address: '', gstNumber: '', panNumber: '', logo: ''
+        };
+
+        // Initialize
+        function init() {
+            if (supplier.businessName) {
+                document.getElementById('headerTitle').textContent = supplier.businessName;
+            }
+            if (supplier.logo) {
+                const logo = document.getElementById('headerLogo');
+                logo.src = supplier.logo;
+                logo.classList.remove('hidden');
+            }
+            renderDashboard();
+            renderInventory();
+            renderInvoices();
+        }
+
+        // Tab switching
+        function showTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById(tab).classList.remove('hidden');
+        }
+
+        // Dashboard
+        function renderDashboard() {
+            const totalValue = inventory.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            const totalItems = inventory.reduce((sum, i) => sum + i.quantity, 0);
+            const lowStock = inventory.filter(i => i.quantity < i.minStock).length;
+            const totalRevenue = invoices.reduce((sum, i) => sum + i.grandTotal, 0);
+
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Total Inventory Value</div>
+                    <div class="stat-value">₹${totalValue.toLocaleString('en-IN', {minimumFractionDigits: 2})}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Items in Stock</div>
+                    <div class="stat-value">${totalItems}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Low Stock Alerts</div>
+                    <div class="stat-value">${lowStock}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Total Revenue</div>
+                    <div class="stat-value">₹${totalRevenue.toLocaleString('en-IN', {minimumFractionDigits: 2})}</div>
+                </div>
+            `;
+
+            const lowStockItems = inventory.filter(i => i.quantity < i.minStock);
+            document.getElementById('lowStockList').innerHTML = lowStockItems.length === 0 
+                ? '<div class="empty">✅ All items are well stocked</div>'
+                : '<table><thead><tr><th>Product</th><th>Current</th><th>Min</th></tr></thead><tbody>' +
+                  lowStockItems.map(i => `<tr><td>${i.name}</td><td><span class="badge badge-danger">${i.quantity}</span></td><td>${i.minStock}</td></tr>`).join('') +
+                  '</tbody></table>';
+
+            const recentInv = invoices.slice(-5).reverse();
+            document.getElementById('recentInvoices').innerHTML = recentInv.length === 0
+                ? '<div class="empty">📄 No invoices yet</div>'
+                : '<table><thead><tr><th>Invoice #</th><th>Customer</th><th>Amount</th></tr></thead><tbody>' +
+                  recentInv.map(i => `<tr><td>${i.invoiceNumber}</td><td>${i.customerName}</td><td>₹${i.grandTotal.toFixed(2)}</td></tr>`).join('') +
+                  '</tbody></table>';
+        }
+
+        // Inventory
+        function renderInventory() {
+            document.getElementById('inventoryList').innerHTML = inventory.length === 0
+                ? '<div class="empty">📦 No products<br><button class="btn btn-primary" onclick="openInventoryForm()">Add First Product</button></div>'
+                : '<div style="overflow-x:auto"><table><thead><tr><th>Product</th><th>HSN</th><th>Price</th><th>GST%</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+                  inventory.map((i, idx) => `
+                    <tr>
+                        <td><strong>${i.name}</strong></td>
+                        <td>${i.hsnCode}</td>
+                        <td>₹${i.price.toFixed(2)}</td>
+                        <td>${i.gstRate}%</td>
+                        <td>${i.quantity}</td>
+                        <td>${i.quantity === 0 ? '<span class="badge badge-danger">Out</span>' : 
+                              i.quantity < i.minStock ? '<span class="badge badge-warning">Low</span>' : 
+                              '<span class="badge badge-success">In Stock</span>'}</td>
+                        <td>
+                            <button class="btn btn-small btn-secondary" onclick="editInventory(${idx})">Edit</button>
+                            <button class="btn btn-small" onclick="deleteInventory(${idx})">Delete</button>
+                        </td>
+                    </tr>
+                  `).join('') +
+                  '</tbody></table></div>';
+        }
+
+        function openInventoryForm(idx = null) {
+            const item = idx !== null ? inventory[idx] : null;
+            document.getElementById('modalContainer').innerHTML = `
+                <div class="modal show" onclick="if(event.target===this) closeModal()">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title">${item ? 'Edit' : 'Add'} Product</h2>
+                            <button class="modal-close" onclick="closeModal()">×</button>
+                        </div>
+                        <div class="modal-body">
+                            <form onsubmit="saveInventory(event, ${idx})">
+                                <div class="form-group">
+                                    <label class="form-label">Product Name *</label>
+                                    <input class="form-input" name="name" value="${item?.name || ''}" placeholder="e.g., LED Bulb 9W" required>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">HSN Code *</label>
+                                        <input class="form-input" name="hsnCode" value="${item?.hsnCode || ''}" placeholder="e.g., 8539" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Price (₹) *</label>
+                                        <input class="form-input" type="number" step="0.01" name="price" value="${item?.price || ''}" required>
+                                    </div>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">GST Rate *</label>
+                                        <select class="form-input" name="gstRate">
+                                            <option value="0" ${item?.gstRate === 0 ? 'selected' : ''}>0%</option>
+                                            <option value="5" ${item?.gstRate === 5 ? 'selected' : ''}>5%</option>
+                                            <option value="12" ${item?.gstRate === 12 ? 'selected' : ''}>12%</option>
+                                            <option value="18" ${item?.gstRate === 18 || !item ? 'selected' : ''}>18%</option>
+                                            <option value="28" ${item?.gstRate === 28 ? 'selected' : ''}>28%</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Quantity *</label>
+                                        <input class="form-input" type="number" name="quantity" value="${item?.quantity || ''}" required>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Min Stock Level *</label>
+                                    <input class="form-input" type="number" name="minStock" value="${item?.minStock || ''}" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary">${item ? 'Update' : 'Add'} Product</button>
+                                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveInventory(e, idx) {
+            e.preventDefault();
+            const form = e.target;
+            const item = {
+                id: idx !== null ? inventory[idx].id : Date.now(),
+                name: form.name.value,
+                hsnCode: form.hsnCode.value,
+                price: parseFloat(form.price.value),
+                gstRate: parseInt(form.gstRate.value),
+                quantity: parseInt(form.quantity.value),
+                minStock: parseInt(form.minStock.value)
+            };
+            
+            if (idx !== null) {
+                inventory[idx] = item;
+            } else {
+                inventory.push(item);
+            }
+            
+            setLS('inventory', inventory);
+            renderInventory();
+            renderDashboard();
+            closeModal();
+        }
+
+        function editInventory(idx) {
+            openInventoryForm(idx);
+        }
+
+        function deleteInventory(idx) {
+            if (confirm('Delete this product?')) {
+                inventory.splice(idx, 1);
+                setLS('inventory', inventory);
+                renderInventory();
+                renderDashboard();
+            }
+        }
+
+        // Invoices
+        function renderInvoices() {
+            document.getElementById('invoicesList').innerHTML = invoices.length === 0
+                ? '<div class="empty">📄 No invoices<br><button class="btn btn-primary" onclick="openInvoiceForm()">Create First Invoice</button></div>'
+                : '<div style="overflow-x:auto"><table><thead><tr><th>Invoice #</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Actions</th></tr></thead><tbody>' +
+                  invoices.map((inv, idx) => `
+                    <tr>
+                        <td><strong>${inv.invoiceNumber}</strong></td>
+                        <td>${new Date(inv.date).toLocaleDateString('en-IN')}</td>
+                        <td>${inv.customerName}</td>
+                        <td>${inv.items.length}</td>
+                        <td><strong>₹${inv.grandTotal.toFixed(2)}</strong></td>
+                        <td>
+                            <button class="btn btn-small btn-primary" onclick="downloadPDF(${idx})">📥 PDF</button>
+                            <button class="btn btn-small btn-secondary" onclick="viewInvoice(${idx})">View</button>
+                            <button class="btn btn-small" onclick="deleteInvoice(${idx})">Delete</button>
+                        </td>
+                    </tr>
+                  `).join('') +
+                  '</tbody></table></div>';
+        }
+
+        function openInvoiceForm(idx = null) {
+            const inv = idx !== null ? invoices[idx] : null;
+            const invItems = inv?.items || [];
+            
+            document.getElementById('modalContainer').innerHTML = `
+                <div class="modal show" onclick="if(event.target===this) closeModal()">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title">${inv ? 'View' : 'Create'} Invoice</h2>
+                            <button class="modal-close" onclick="closeModal()">×</button>
+                        </div>
+                        <div class="modal-body">
+                            <form onsubmit="saveInvoice(event, ${idx})" id="invoiceForm">
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">Invoice Number *</label>
+                                        <input class="form-input" name="invoiceNumber" value="${inv?.invoiceNumber || 'INV-' + Date.now()}" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Tax Type</label>
+                                        <select class="form-input" name="isInterstate">
+                                            <option value="false" ${!inv?.isInterstate ? 'selected' : ''}>Intrastate (CGST+SGST)</option>
+                                            <option value="true" ${inv?.isInterstate ? 'selected' : ''}>Interstate (IGST)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Customer Name *</label>
+                                    <input class="form-input" name="customerName" value="${inv?.customerName || ''}" required>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">Phone</label>
+                                        <input class="form-input" name="customerPhone" value="${inv?.customerPhone || ''}">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Customer GSTIN</label>
+                                        <input class="form-input" name="customerGST" value="${inv?.customerGST || ''}">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Address</label>
+                                    <textarea class="form-input" name="customerAddress" rows="2">${inv?.customerAddress || ''}</textarea>
+                                </div>
+                                <div style="background: #fef3c7; border: 2px solid #fbbf24; border-radius: 12px; padding: 1rem; margin: 1rem 0;">
+                                    <h3 style="margin-bottom: 1rem;">⚡ Add Items</h3>
+                                    <div class="grid-2">
+                                        <div class="form-group">
+                                            <label class="form-label">Product</label>
+                                            <select class="form-input" id="productSelect">
+                                                <option value="">Choose...</option>
+                                                ${inventory.filter(p => p.quantity > 0).map((p, i) => 
+                                                    `<option value="${i}">${p.name} - ₹${p.price} (Stock: ${p.quantity})</option>`
+                                                ).join('')}
+                                            </select>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Quantity</label>
+                                            <input class="form-input" type="number" id="productQty" value="1" min="1">
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary" onclick="addInvoiceItem()">Add Item</button>
+                                    <div id="invoiceItems" style="margin-top: 1rem;"></div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Discount (₹)</label>
+                                    <input class="form-input" type="number" step="0.01" name="discount" value="${inv?.discount || 0}" id="discountInput">
+                                </div>
+                                <div id="invoiceSummary" class="summary"></div>
+                                <button type="submit" class="btn btn-primary">${inv ? 'Update' : 'Create'} Invoice</button>
+                                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            window.invoiceItemsList = invItems.map(i => ({...i}));
+            updateInvoiceItems();
+        }
+
+        function addInvoiceItem() {
+            const sel = document.getElementById('productSelect');
+            const qty = parseInt(document.getElementById('productQty').value);
+            if (!sel.value) return;
+
+            const product = inventory[parseInt(sel.value)];
+            const existing = window.invoiceItemsList.find(i => i.productId === product.id);
+            
+            if (existing) {
+                existing.quantity += qty;
+            } else {
+                window.invoiceItemsList.push({
+                    productId: product.id,
+                    name: product.name,
+                    hsnCode: product.hsnCode,
+                    price: product.price,
+                    gstRate: product.gstRate,
+                    quantity: qty
+                });
+            }
+            
+            sel.value = '';
+            document.getElementById('productQty').value = 1;
+            updateInvoiceItems();
+        }
+
+        function removeInvoiceItem(idx) {
+            window.invoiceItemsList.splice(idx, 1);
+            updateInvoiceItems();
+        }
+
+        function updateInvoiceItems() {
+            const items = window.invoiceItemsList;
+            document.getElementById('invoiceItems').innerHTML = items.length === 0 ? '' :
+                '<table><thead><tr><th>Item</th><th>HSN</th><th>Rate</th><th>Qty</th><th>GST%</th><th>Total</th><th></th></tr></thead><tbody>' +
+                items.map((item, idx) => {
+                    const subtotal = item.price * item.quantity;
+                    const gst = subtotal * item.gstRate / 100;
+                    const total = subtotal + gst;
+                    return `<tr>
+                        <td>${item.name}</td>
+                        <td>${item.hsnCode}</td>
+                        <td>₹${item.price.toFixed(2)}</td>
+                        <td>${item.quantity}</td>
+                        <td>${item.gstRate}%</td>
+                        <td>₹${total.toFixed(2)}</td>
+                        <td><button type="button" class="btn btn-small" onclick="removeInvoiceItem(${idx})">Remove</button></td>
+                    </tr>`;
+                }).join('') +
+                '</tbody></table>';
+
+            // Calculate summary
+            const subtotal = items.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            const isInterstate = document.querySelector('[name="isInterstate"]').value === 'true';
+            const discount = parseFloat(document.getElementById('discountInput')?.value || 0);
+            
+            let cgst = 0, sgst = 0, igst = 0;
+            if (isInterstate) {
+                igst = items.reduce((sum, i) => sum + ((i.price * i.quantity * i.gstRate) / 100), 0);
+            } else {
+                const totalGst = items.reduce((sum, i) => sum + ((i.price * i.quantity * i.gstRate) / 100), 0);
+                cgst = totalGst / 2;
+                sgst = totalGst / 2;
+            }
+            
+            const grandTotal = subtotal + cgst + sgst + igst - discount;
+
+            document.getElementById('invoiceSummary').innerHTML = `
+                <h3 style="margin-bottom: 0.5rem;">Invoice Summary</h3>
+                <div class="summary-row"><span>Subtotal:</span><span>₹${subtotal.toFixed(2)}</span></div>
+                ${isInterstate 
+                    ? `<div class="summary-row"><span>IGST:</span><span>₹${igst.toFixed(2)}</span></div>`
+                    : `<div class="summary-row"><span>CGST:</span><span>₹${cgst.toFixed(2)}</span></div>
+                       <div class="summary-row"><span>SGST:</span><span>₹${sgst.toFixed(2)}</span></div>`
+                }
+                ${discount > 0 ? `<div class="summary-row"><span>Discount:</span><span>-₹${discount.toFixed(2)}</span></div>` : ''}
+                <div class="summary-row summary-total"><span>Grand Total:</span><span>₹${grandTotal.toFixed(2)}</span></div>
+            `;
+
+            // Store for form submission
+            window.invoiceTotals = { subtotal, cgst, sgst, igst, grandTotal };
+        }
+
+        function saveInvoice(e, idx) {
+            e.preventDefault();
+            if (window.invoiceItemsList.length === 0) {
+                alert('Please add at least one item');
+                return;
+            }
+
+            const form = e.target;
+            const inv = {
+                id: idx !== null ? invoices[idx].id : Date.now(),
+                date: idx !== null ? invoices[idx].date : new Date().toISOString(),
+                invoiceNumber: form.invoiceNumber.value,
+                customerName: form.customerName.value,
+                customerPhone: form.customerPhone.value,
+                customerGST: form.customerGST.value,
+                customerAddress: form.customerAddress.value,
+                isInterstate: form.isInterstate.value === 'true',
+                items: window.invoiceItemsList,
+                discount: parseFloat(form.discount.value),
+                ...window.invoiceTotals
+            };
+
+            if (idx !== null) {
+                invoices[idx] = inv;
+            } else {
+                invoices.push(inv);
+                // Update inventory
+                inv.items.forEach(item => {
+                    const product = inventory.find(p => p.id === item.productId);
+                    if (product) product.quantity = Math.max(0, product.quantity - item.quantity);
+                });
+                setLS('inventory', inventory);
+            }
+
+            setLS('invoices', invoices);
+            renderInvoices();
+            renderDashboard();
+            renderInventory();
+            closeModal();
+        }
+
+        function viewInvoice(idx) {
+            openInvoiceForm(idx);
+        }
+
+        function deleteInvoice(idx) {
+            if (confirm('Delete this invoice?')) {
+                invoices.splice(idx, 1);
+                setLS('invoices', invoices);
+                renderInvoices();
+                renderDashboard();
+            }
+        }
+
+        // PDF Generation
+        function downloadPDF(idx) {
+            const inv = invoices[idx];
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            let y = 20;
+
+            // Header
+            doc.setFontSize(18);
+            doc.setTextColor(234, 88, 12);
+            doc.text(supplier.businessName || 'Electrical Store', 15, y);
+            
+            y += 10;
+            doc.setFontSize(9);
+            doc.setTextColor(55, 65, 81);
+            if (supplier.address) { doc.text(supplier.address, 15, y); y += 5; }
+            if (supplier.phone) { doc.text('Ph: ' + supplier.phone, 15, y); y += 5; }
+            if (supplier.gstNumber) { doc.text('GSTIN: ' + supplier.gstNumber, 15, y); y += 5; }
+            if (supplier.panNumber) { doc.text('PAN: ' + supplier.panNumber, 15, y); y += 5; }
+
+            y += 10;
+            doc.setFontSize(14);
+            doc.setTextColor(0, 0, 0);
+            doc.text('TAX INVOICE', 15, y);
+
+            y += 10;
+            doc.setFontSize(10);
+            doc.text('Invoice: ' + inv.invoiceNumber, 15, y);
+            doc.text('Date: ' + new Date(inv.date).toLocaleDateString('en-IN'), 150, y);
+
+            y += 10;
+            doc.text('Bill To: ' + inv.customerName, 15, y);
+            if (inv.customerPhone) { y += 5; doc.text('Ph: ' + inv.customerPhone, 15, y); }
+            if (inv.customerGST) { y += 5; doc.text('GSTIN: ' + inv.customerGST, 15, y); }
+
+            // Items
+            y += 15;
+            doc.setFillColor(234, 88, 12);
+            doc.rect(15, y, 180, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(8);
+            doc.text('Item', 17, y + 5);
+            doc.text('HSN', 80, y + 5);
+            doc.text('Qty', 100, y + 5);
+            doc.text('Rate', 115, y + 5);
+            doc.text('GST%', 135, y + 5);
+            doc.text('Amount', 165, y + 5);
+            y += 8;
+
+            doc.setTextColor(0, 0, 0);
+            inv.items.forEach((item, i) => {
+                if (i % 2 === 1) {
+                    doc.setFillColor(254, 243, 199);
+                    doc.rect(15, y, 180, 7, 'F');
+                }
+                const amt = (item.price * item.quantity) + ((item.price * item.quantity * item.gstRate) / 100);
+                doc.text(item.name.substring(0, 25), 17, y + 5);
+                doc.text(item.hsnCode, 80, y + 5);
+                doc.text(item.quantity.toString(), 100, y + 5);
+                doc.text('₹' + item.price.toFixed(2), 115, y + 5);
+                doc.text(item.gstRate + '%', 135, y + 5);
+                doc.text('₹' + amt.toFixed(2), 165, y + 5);
+                y += 7;
+            });
+
+            // Summary
+            y += 10;
+            doc.text('Subtotal:', 140, y);
+            doc.text('₹' + inv.subtotal.toFixed(2), 175, y);
+            y += 6;
+            
+            if (inv.isInterstate) {
+                doc.text('IGST:', 140, y);
+                doc.text('₹' + inv.igst.toFixed(2), 175, y);
+                y += 6;
+            } else {
+                doc.text('CGST:', 140, y);
+                doc.text('₹' + inv.cgst.toFixed(2), 175, y);
+                y += 6;
+                doc.text('SGST:', 140, y);
+                doc.text('₹' + inv.sgst.toFixed(2), 175, y);
+                y += 6;
+            }
+
+            if (inv.discount > 0) {
+                doc.text('Discount:', 140, y);
+                doc.text('-₹' + inv.discount.toFixed(2), 175, y);
+                y += 6;
+            }
+
+            doc.setFillColor(234, 88, 12);
+            doc.rect(135, y, 60, 10, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(12);
+            doc.text('Total:', 140, y + 6);
+            doc.text('₹' + inv.grandTotal.toFixed(2), 175, y + 6);
+
+            // Save
+            doc.save(`Invoice_${inv.invoiceNumber}.pdf`);
+        }
+
+        // Settings
+        function openSettings() {
+            document.getElementById('modalContainer').innerHTML = `
+                <div class="modal show" onclick="if(event.target===this) closeModal()">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title">⚙️ Business Settings</h2>
+                            <button class="modal-close" onclick="closeModal()">×</button>
+                        </div>
+                        <div class="modal-body">
+                            <form onsubmit="saveSettings(event)">
+                                <div class="form-group">
+                                    <label class="form-label">Business Logo</label>
+                                    <input type="file" class="form-input" accept="image/*" onchange="handleLogo(event)">
+                                    ${supplier.logo ? `<img src="${supplier.logo}" style="max-width: 100px; margin-top: 0.5rem;">` : ''}
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Business Name *</label>
+                                    <input class="form-input" name="businessName" value="${supplier.businessName}" required>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">Phone *</label>
+                                        <input class="form-input" name="phone" value="${supplier.phone}" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Email</label>
+                                        <input class="form-input" type="email" name="email" value="${supplier.email}">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Address *</label>
+                                    <textarea class="form-input" name="address" rows="2" required>${supplier.address}</textarea>
+                                </div>
+                                <div class="grid-2">
+                                    <div class="form-group">
+                                        <label class="form-label">GST Number *</label>
+                                        <input class="form-input" name="gstNumber" value="${supplier.gstNumber}" maxlength="15" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">PAN Number *</label>
+                                        <input class="form-input" name="panNumber" value="${supplier.panNumber}" maxlength="10" required>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Save Settings</button>
+                                <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleLogo(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    supplier.logo = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            const form = e.target;
+            supplier = {
+                businessName: form.businessName.value,
+                phone: form.phone.value,
+                email: form.email.value,
+                address: form.address.value,
+                gstNumber: form.gstNumber.value,
+                panNumber: form.panNumber.value,
+                logo: supplier.logo
+            };
+            setLS('supplier', supplier);
+            init();
+            closeModal();
+        }
+
+        function closeModal() {
+            document.getElementById('modalContainer').innerHTML = '';
+        }
+
+        // Start app
+        init();
+    </script>
+</body>
+</html>
